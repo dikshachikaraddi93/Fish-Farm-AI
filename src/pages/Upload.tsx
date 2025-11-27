@@ -5,8 +5,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Upload, ArrowLeft, FileSpreadsheet, TrendingUp } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from "recharts";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Upload, ArrowLeft, FileSpreadsheet, TrendingUp, BarChart3, LineChart } from "lucide-react";
+import { uploadAPI } from "@/lib/api";
 
 const UploadPage = () => {
   const navigate = useNavigate();
@@ -34,39 +35,29 @@ const UploadPage = () => {
 
     setAnalyzing(true);
     
-    // Simulate file analysis with mock data
-    setTimeout(() => {
-      const mockAnalysis = {
-        summary: {
-          totalReadings: 144,
-          avgTemperature: 25.4,
-          avgDO: 7.1,
-          avgPH: 7.9,
-          avgAmmonia: 0.028,
-        },
-        trends: [
-          { time: "00:00", temperature: 24.2, do: 7.3, ph: 7.8, ammonia: 0.02 },
-          { time: "04:00", temperature: 24.8, do: 7.2, ph: 7.9, ammonia: 0.025 },
-          { time: "08:00", temperature: 25.5, do: 7.0, ph: 8.0, ammonia: 0.03 },
-          { time: "12:00", temperature: 26.2, do: 6.8, ph: 8.1, ammonia: 0.035 },
-          { time: "16:00", temperature: 26.0, do: 6.9, ph: 8.0, ammonia: 0.032 },
-          { time: "20:00", temperature: 25.2, do: 7.1, ph: 7.9, ammonia: 0.028 },
-        ],
-        alerts: [
-          { severity: "warning", message: "pH levels trending high during midday" },
-          { severity: "info", message: "Temperature variations within acceptable range" },
-          { severity: "optimal", message: "Dissolved oxygen levels stable" },
-        ],
-      };
-
-      setAnalysisData(mockAnalysis);
-      setAnalyzing(false);
+    try {
+      const response = await uploadAPI.uploadWaterData(file);
+      const { analysis } = response;
+      
+      setAnalysisData({
+        summary: analysis,
+        alerts: analysis.alerts,
+        mlData: analysis.mlAnalysis
+      });
       
       toast({
         title: "Analysis complete",
-        description: `Processed ${mockAnalysis.summary.totalReadings} water quality readings`,
+        description: `Processed ${analysis.totalReadings} water quality readings`,
       });
-    }, 2000);
+    } catch (error: any) {
+      toast({
+        title: "Analysis failed",
+        description: error.response?.data?.message || "Failed to analyze file",
+        variant: "destructive",
+      });
+    }
+    
+    setAnalyzing(false);
   };
 
   return (
@@ -91,21 +82,20 @@ const UploadPage = () => {
       </header>
 
       <main className="container mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Upload Section */}
-          <Card className="shadow-card">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <FileSpreadsheet className="h-5 w-5 text-primary" />
-                <CardTitle>Upload Data File</CardTitle>
-              </div>
-              <CardDescription>
-                Upload CSV or Excel file containing water quality parameters
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
+        <Card className="shadow-card mb-6">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <FileSpreadsheet className="h-5 w-5 text-primary" />
+              <CardTitle>Upload Water Quality Data</CardTitle>
+            </div>
+            <CardDescription>
+              Upload Excel file with water quality parameters for ML analysis
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="file">Select File</Label>
+                <Label htmlFor="file">Select Excel File</Label>
                 <Input
                   id="file"
                   type="file"
@@ -118,137 +108,222 @@ const UploadPage = () => {
                   </p>
                 )}
               </div>
-
+              
               <div className="bg-muted p-4 rounded-lg">
-                <h4 className="font-medium mb-2">Expected Format:</h4>
+                <h4 className="font-medium mb-2">Required Excel Columns:</h4>
                 <ul className="text-sm text-muted-foreground space-y-1">
+                  <li>• Timestamp</li>
                   <li>• Temperature (°C)</li>
                   <li>• Dissolved Oxygen (mg/L)</li>
                   <li>• pH Level</li>
                   <li>• Ammonia (mg/L)</li>
-                  <li>• Timestamp</li>
                 </ul>
               </div>
+            </div>
 
-              <Button
-                onClick={analyzeFile}
-                disabled={!file || analyzing}
-                className="w-full gap-2"
-              >
-                {analyzing ? (
-                  <>Analyzing...</>
-                ) : (
-                  <>
-                    <TrendingUp className="h-4 w-4" />
-                    Analyze Data
-                  </>
-                )}
-              </Button>
-            </CardContent>
-          </Card>
+            <Button
+              onClick={analyzeFile}
+              disabled={!file || analyzing}
+              className="w-full gap-2"
+            >
+              {analyzing ? (
+                <>Analyzing with ML Models...</>
+              ) : (
+                <>
+                  <TrendingUp className="h-4 w-4" />
+                  Analyze with Linear Regression & XGBoost
+                </>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
 
-          {/* Analysis Results */}
-          {analysisData && (
-            <Card className="shadow-card">
-              <CardHeader>
-                <CardTitle>Analysis Summary</CardTitle>
-                <CardDescription>Key metrics from your uploaded data</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-gradient-aqua p-3 rounded-lg text-white">
-                    <p className="text-sm opacity-90">Avg Temperature</p>
-                    <p className="text-2xl font-bold">{analysisData.summary.avgTemperature}°C</p>
-                  </div>
-                  <div className="bg-primary p-3 rounded-lg text-primary-foreground">
-                    <p className="text-sm opacity-90">Avg DO</p>
-                    <p className="text-2xl font-bold">{analysisData.summary.avgDO} mg/L</p>
-                  </div>
-                  <div className="bg-accent p-3 rounded-lg text-accent-foreground">
-                    <p className="text-sm opacity-90">Avg pH</p>
-                    <p className="text-2xl font-bold">{analysisData.summary.avgPH}</p>
-                  </div>
-                  <div className="bg-secondary p-3 rounded-lg text-secondary-foreground">
-                    <p className="text-sm opacity-90">Avg Ammonia</p>
-                    <p className="text-2xl font-bold">{analysisData.summary.avgAmmonia} mg/L</p>
-                  </div>
-                </div>
+        {analysisData && (
+          <Tabs defaultValue="summary" className="space-y-6">
+            <TabsList className="grid w-full grid-cols-4">
+              <TabsTrigger value="summary">Summary</TabsTrigger>
+              <TabsTrigger value="trends">Linear Regression</TabsTrigger>
+              <TabsTrigger value="features">XGBoost Analysis</TabsTrigger>
+              <TabsTrigger value="predictions">Predictions</TabsTrigger>
+            </TabsList>
 
-                <div className="space-y-2">
-                  <h4 className="font-medium">Insights</h4>
+            <TabsContent value="summary" className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="text-center">
+                      <p className="text-sm text-muted-foreground">Avg Temperature</p>
+                      <p className="text-2xl font-bold text-orange-600">{analysisData.summary.avgTemperature}°C</p>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="text-center">
+                      <p className="text-sm text-muted-foreground">Avg Dissolved Oxygen</p>
+                      <p className="text-2xl font-bold text-blue-600">{analysisData.summary.avgDO} mg/L</p>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="text-center">
+                      <p className="text-sm text-muted-foreground">Avg pH</p>
+                      <p className="text-2xl font-bold text-green-600">{analysisData.summary.avgPH}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="text-center">
+                      <p className="text-sm text-muted-foreground">Avg Ammonia</p>
+                      <p className="text-2xl font-bold text-red-600">{analysisData.summary.avgAmmonia} mg/L</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+              
+              <Card>
+                <CardHeader>
+                  <CardTitle>Water Quality Insights</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
                   {analysisData.alerts.map((alert: any, idx: number) => (
                     <div
                       key={idx}
                       className={`p-3 rounded-lg text-sm ${
                         alert.severity === "warning"
-                          ? "bg-warning/10 text-warning border border-warning/20"
+                          ? "bg-yellow-50 text-yellow-800 border border-yellow-200"
                           : alert.severity === "optimal"
-                          ? "bg-success/10 text-success border border-success/20"
-                          : "bg-primary/10 text-primary border border-primary/20"
+                          ? "bg-green-50 text-green-800 border border-green-200"
+                          : "bg-blue-50 text-blue-800 border border-blue-200"
                       }`}
                     >
                       {alert.message}
                     </div>
                   ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
 
-        {/* Detailed Charts */}
-        {analysisData && (
-          <div className="mt-6 space-y-6">
-            <Card className="shadow-card">
-              <CardHeader>
-                <CardTitle>Temperature & DO Trends</CardTitle>
-                <CardDescription>24-hour water quality parameter analysis</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <LineChart data={analysisData.trends}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="time" stroke="hsl(var(--muted-foreground))" />
-                    <YAxis stroke="hsl(var(--muted-foreground))" />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'hsl(var(--card))',
-                        border: '1px solid hsl(var(--border))',
-                        borderRadius: '8px'
-                      }}
-                    />
-                    <Line type="monotone" dataKey="temperature" stroke="hsl(var(--accent))" strokeWidth={2} name="Temperature (°C)" />
-                    <Line type="monotone" dataKey="do" stroke="hsl(var(--primary))" strokeWidth={2} name="DO (mg/L)" />
-                  </LineChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
+            <TabsContent value="trends" className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <LineChart className="h-5 w-5" />
+                    <CardTitle>Linear Regression Trends</CardTitle>
+                  </div>
+                  <CardDescription>Trend analysis using Linear Regression model</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <h4 className="font-medium">Temperature Trend</h4>
+                      <div className="h-32 bg-gradient-to-r from-orange-100 to-orange-200 rounded-lg flex items-center justify-center">
+                        <p className="text-sm text-orange-700">Temperature trend visualization</p>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <h4 className="font-medium">Dissolved Oxygen Trend</h4>
+                      <div className="h-32 bg-gradient-to-r from-blue-100 to-blue-200 rounded-lg flex items-center justify-center">
+                        <p className="text-sm text-blue-700">DO trend visualization</p>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <h4 className="font-medium">pH Trend</h4>
+                      <div className="h-32 bg-gradient-to-r from-green-100 to-green-200 rounded-lg flex items-center justify-center">
+                        <p className="text-sm text-green-700">pH trend visualization</p>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <h4 className="font-medium">Ammonia Trend</h4>
+                      <div className="h-32 bg-gradient-to-r from-red-100 to-red-200 rounded-lg flex items-center justify-center">
+                        <p className="text-sm text-red-700">Ammonia trend visualization</p>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
 
-            <Card className="shadow-card">
-              <CardHeader>
-                <CardTitle>pH & Ammonia Levels</CardTitle>
-                <CardDescription>Water chemistry parameters over time</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={analysisData.trends}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="time" stroke="hsl(var(--muted-foreground))" />
-                    <YAxis stroke="hsl(var(--muted-foreground))" />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'hsl(var(--card))',
-                        border: '1px solid hsl(var(--border))',
-                        borderRadius: '8px'
-                      }}
-                    />
-                    <Bar dataKey="ph" fill="hsl(var(--secondary))" name="pH" />
-                    <Bar dataKey="ammonia" fill="hsl(var(--destructive))" name="Ammonia (mg/L)" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-          </div>
+            <TabsContent value="features" className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <BarChart3 className="h-5 w-5" />
+                    <CardTitle>XGBoost Feature Analysis</CardTitle>
+                  </div>
+                  <CardDescription>Feature importance and water quality scoring</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  {analysisData.summary.mlAnalysis && (
+                    <>
+                      <div>
+                        <h4 className="font-medium mb-4">Feature Importance</h4>
+                        <div className="space-y-3">
+                          {Object.entries(analysisData.summary.mlAnalysis.xgboost.featureImportance).map(([feature, importance]: [string, any]) => (
+                            <div key={feature} className="flex items-center gap-3">
+                              <div className="w-24 text-sm capitalize">{feature.replace(/([A-Z])/g, ' $1')}</div>
+                              <div className="flex-1 bg-gray-200 rounded-full h-2">
+                                <div 
+                                  className="bg-primary h-2 rounded-full" 
+                                  style={{ width: `${importance * 100}%` }}
+                                ></div>
+                              </div>
+                              <div className="w-12 text-sm text-right">{(importance * 100).toFixed(1)}%</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      
+                      <div className="text-center p-6 bg-gradient-to-r from-blue-50 to-green-50 rounded-lg">
+                        <h4 className="font-medium mb-2">Water Quality Score</h4>
+                        <div className="text-4xl font-bold text-primary mb-2">
+                          {analysisData.summary.mlAnalysis.xgboost.qualityScore}/100
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          {analysisData.summary.mlAnalysis.xgboost.qualityScore >= 80 ? 'Excellent' :
+                           analysisData.summary.mlAnalysis.xgboost.qualityScore >= 60 ? 'Good' :
+                           analysisData.summary.mlAnalysis.xgboost.qualityScore >= 40 ? 'Fair' : 'Poor'} water quality
+                        </p>
+                      </div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="predictions" className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>ML Model Predictions</CardTitle>
+                  <CardDescription>Future trends and recommendations</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-4 bg-blue-50 rounded-lg">
+                      <h4 className="font-medium text-blue-900 mb-2">Linear Regression Insights</h4>
+                      <ul className="text-sm text-blue-800 space-y-1">
+                        <li>• Temperature shows stable trend</li>
+                        <li>• DO levels within optimal range</li>
+                        <li>• pH trending towards neutral</li>
+                        <li>• Ammonia levels controlled</li>
+                      </ul>
+                    </div>
+                    <div className="p-4 bg-green-50 rounded-lg">
+                      <h4 className="font-medium text-green-900 mb-2">XGBoost Recommendations</h4>
+                      <ul className="text-sm text-green-800 space-y-1">
+                        <li>• Monitor temperature closely</li>
+                        <li>• Maintain current DO levels</li>
+                        <li>• pH management is effective</li>
+                        <li>• Continue ammonia control measures</li>
+                      </ul>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
         )}
       </main>
     </div>

@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { Waves } from "lucide-react";
+import { authAPI } from "@/lib/api";
 
 const Auth = () => {
   const [email, setEmail] = useState("");
@@ -19,18 +20,19 @@ const Auth = () => {
     e.preventDefault();
     setLoading(true);
 
-    // Simple demo authentication - store in localStorage
-    if (email && password) {
-      localStorage.setItem("aqua_user", JSON.stringify({ email }));
+    try {
+      const response = await authAPI.login(email, password);
+      localStorage.setItem("auth_token", response.token);
+      localStorage.setItem("aqua_user", JSON.stringify(response.user));
       toast({
         title: "Login successful",
         description: "Welcome to Aquaculture AI System",
       });
       navigate("/dashboard");
-    } else {
+    } catch (error: any) {
       toast({
         title: "Login failed",
-        description: "Please enter valid credentials",
+        description: error.response?.data?.message || "Invalid credentials",
         variant: "destructive",
       });
     }
@@ -41,17 +43,19 @@ const Auth = () => {
     e.preventDefault();
     setLoading(true);
 
-    if (email && password.length >= 6) {
-      localStorage.setItem("aqua_user", JSON.stringify({ email }));
+    try {
+      const response = await authAPI.register(email, password);
+      localStorage.setItem("auth_token", response.token);
+      localStorage.setItem("aqua_user", JSON.stringify(response.user));
       toast({
         title: "Account created",
         description: "Your account has been created successfully",
       });
       navigate("/dashboard");
-    } else {
+    } catch (error: any) {
       toast({
         title: "Signup failed",
-        description: "Password must be at least 6 characters",
+        description: error.response?.data?.message || "Registration failed",
         variant: "destructive",
       });
     }

@@ -1,0 +1,4 @@
+{
+  "exec": "node server/index.js",
+  "ext": "ts,js,json"
+}

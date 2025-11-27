@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AquaCulture Predictive</string>
+    <string name="title_activity_main">AquaCulture Predictive</string>
+    <string name="package_name">com.TM4ERRORS.aquaculture</string>
+    <string name="custom_url_scheme">com.TM4ERRORS.aquaculture</string>
+</resources>

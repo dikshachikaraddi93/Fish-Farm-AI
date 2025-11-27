@@ -16,11 +16,19 @@ const Index = () => {
         <div className="flex gap-4 justify-center">
           <Button
             size="lg"
-            onClick={() => navigate("/auth")}
+            onClick={() => navigate("/home")}
             className="gap-2 bg-white text-primary hover:bg-white/90"
           >
-            Get Started
+            Explore Features
             <ArrowRight className="h-5 w-5" />
+          </Button>
+          <Button
+            size="lg"
+            onClick={() => navigate("/auth")}
+            className="gap-2 border-white text-white hover:bg-white/10"
+            variant="outline"
+          >
+            Get Started
           </Button>
         </div>
       </div>
