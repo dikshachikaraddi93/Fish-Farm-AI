@@ -1,6 +1,9 @@
 [phases.setup]
 nixPkgs = ['nodejs', 'npm']
 
+[phases.install]
+cmds = ['bun install']
+
 [phases.build]
 cmds = ['cd server && npm install']
 
