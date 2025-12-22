@@ -287,7 +287,7 @@ const Market = () => {
           buyerEmail: buyerDetails.email,
           paymentMethods: ['card', 'upi', 'netbanking', 'wallet'],
           merchantInfo: {
-            name: 'AquaAI Marketplace',
+            name: 'Aqua Marketplace',
             logo: '/placeholder.svg'
           }
         };
@@ -396,7 +396,7 @@ const Market = () => {
             <div>
               <h1 className="text-3xl font-bold mb-2">AquaAI Marketplace</h1>
               <p className="text-primary-foreground/80">
-                Buy and sell ponds, fish, and aquaculture equipment
+                Buy and sell ponds and fish.
               </p>
             </div>
             <div className="flex gap-3">

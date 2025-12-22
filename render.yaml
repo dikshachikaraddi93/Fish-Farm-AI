@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: fish-farm-backend
+    env: node
+    buildCommand: cd server && npm install
+    startCommand: cd server && node index.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: MONGODB_URI
+        value: mongodb+srv://nithinsagar777:Nithin.1234567%40@cluster0.js2gnln.mongodb.net/fishfarm
+
+  - type: web
+    name: fish-farm-frontend
+    env: node
+    buildCommand: npm install && npm run build
+    startCommand: npm run preview
+    envVars:
+      - key: NODE_ENV
+        value: production

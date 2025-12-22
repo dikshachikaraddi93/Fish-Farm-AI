@@ -33,16 +33,7 @@ app.use('/api/farmer', farmerRoutes);
 app.get('/api/admin/farm-users', async (req, res) => {
   try {
     // Mock data for farm users
-    const farmUsers = [
-      {
-        _id: '691ede72da8e05ca38351c50',
-        username: 'farmer1',
-        name: 'John Doe',
-        email: 'john@example.com',
-        farmId: { name: 'Green Valley Farm', location: 'Karnataka, India' },
-        startDate: new Date('2024-01-01')
-      }
-    ];
+ 
     res.json(farmUsers);
   } catch (error: any) {
     res.status(500).json({ message: error.message });
@@ -52,14 +43,7 @@ app.get('/api/admin/farm-users', async (req, res) => {
 app.get('/api/admin/farm-users/:id', async (req, res) => {
   try {
     // Mock data for individual farm user
-    const farmUser = {
-      _id: req.params.id,
-      username: 'farmer1',
-      name: 'John Doe',
-      email: 'john@example.com',
-      farmId: { name: 'Green Valley Farm', location: 'Karnataka, India' },
-      startDate: new Date('2024-01-01')
-    };
+   
     
     const fishData = [
       {

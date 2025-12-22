@@ -286,24 +286,7 @@ app.get('/api/admin/farm-users', async (req, res) => {
       }
       
       // Create sample users
-      const sampleUsers = [
-        {
-          farmId: farms[0]._id,
-          username: 'farmer1',
-          name: 'John Doe',
-          email: 'john@example.com',
-          startDate: new Date('2024-01-01'),
-          endDate: new Date('2024-12-31')
-        },
-        {
-          farmId: farms[0]._id,
-          username: 'farmer2',
-          name: 'Jane Smith',
-          email: 'jane@example.com',
-          startDate: new Date('2024-02-01'),
-          endDate: new Date('2024-12-31')
-        }
-      ];
+  
       
       await FarmUser.insertMany(sampleUsers);
       farmUsers = await FarmUser.find({})
@@ -449,24 +432,7 @@ app.get('/api/admin/users/:farmId', async (req, res) => {
     
     // If no users found, create sample users for the farm
     if (users.length === 0) {
-      const sampleUsers = [
-        {
-          farmId: req.params.farmId,
-          username: 'farmer1',
-          name: 'John Doe',
-          email: 'john@example.com',
-          startDate: new Date('2024-01-01'),
-          endDate: new Date('2024-12-31')
-        },
-        {
-          farmId: req.params.farmId,
-          username: 'farmer2',
-          name: 'Jane Smith',
-          email: 'jane@example.com',
-          startDate: new Date('2024-02-01'),
-          endDate: new Date('2024-12-31')
-        }
-      ];
+   
       
       await FarmUser.insertMany(sampleUsers);
       users = await FarmUser.find({ farmId: req.params.farmId });
