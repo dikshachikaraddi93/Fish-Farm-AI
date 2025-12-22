@@ -8,7 +8,7 @@ import adminRoutes from './routes/admin';
 import farmerRoutes from './routes/farmer';
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5000 || 3001;
 
 // MongoDB connection
 const MONGODB_URI = 'mongodb+srv://nithinsagar777:Nithin.1234567%40@cluster0.js2gnln.mongodb.net/fishfarm';

@@ -164,7 +164,7 @@ const Market = () => {
 
   const fetchListings = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/market/listings');
+      const response = await fetch('http://localhost:3001/api/market/listings');
       const data = await response.json();
       setListings(data.listings || []);
     } catch (error) {
@@ -180,7 +180,7 @@ const Market = () => {
 
   const fetchOrders = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/market/orders');
+      const response = await fetch('http://localhost:3001/api/market/orders');
       const data = await response.json();
       setOrders(data || []);
     } catch (error) {
@@ -232,7 +232,7 @@ const Market = () => {
         formData.append('images', image);
       });
 
-      const response = await fetch('http://localhost:5000/api/market/listings', {
+      const response = await fetch('http://localhost:3001/api/market/listings', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -264,7 +264,7 @@ const Market = () => {
     setSelectedListing(listing);
     
     try {
-      const response = await fetch('http://localhost:5000/api/market/orders', {
+      const response = await fetch('http://localhost:3001/api/market/orders', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'

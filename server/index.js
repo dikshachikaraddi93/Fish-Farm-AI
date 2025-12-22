@@ -6,7 +6,7 @@ import jwt from 'jsonwebtoken';
 import multer from 'multer';
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 3001;
 const JWT_SECRET = 'fishfarm_secret_key';
 
 // MongoDB connection
@@ -152,7 +152,10 @@ const WaterDataSchema = new mongoose.Schema({
 const WaterData = mongoose.model('WaterData', WaterDataSchema);
 
 // Middleware
-app.use(cors());
+app.use(cors({
+  origin: ['https://fish-farm-ai.onrender.com', 'http://localhost:3000', 'http://localhost:5173'],
+  credentials: true
+}));
 app.use(express.json());
 
 // Multer setup for file uploads
