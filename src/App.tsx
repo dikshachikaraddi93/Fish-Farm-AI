@@ -3,6 +3,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { InstallButton } from "./components/InstallButton";
 import Index from "./pages/Index";
 import Home from "./pages/Home";
 import Auth from "./pages/Auth";
@@ -14,6 +15,7 @@ import DataView from "./pages/DataView";
 import MLAnalysis from "./pages/MLAnalysis";
 import ViewData from "./pages/ViewData";
 import Market from "./pages/Market";
+import Download from "./pages/Download";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -36,9 +38,11 @@ const App = () => (
           <Route path="/ml-analysis" element={<MLAnalysis />} />
           <Route path="/view-data" element={<ViewData />} />
           <Route path="/market" element={<Market />} />
+          <Route path="/download" element={<Download />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
+        <InstallButton />
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
