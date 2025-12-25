@@ -7,10 +7,10 @@ import multer from 'multer';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
-const JWT_SECRET = 'fishfarm_secret_key';
+const JWT_SECRET = process.env.JWT_SECRET || 'fishfarm_secret_key';
 
 // MongoDB connection
-const MONGODB_URI = 'mongodb+srv://nithinsagar777:Nithin.1234567%40@cluster0.js2gnln.mongodb.net/fishfarm';
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://nithinsagar777:Nithin.1234567%40@cluster0.js2gnln.mongodb.net/fishfarm';
 
 mongoose.connect(MONGODB_URI)
   .then(() => console.log('Connected to MongoDB'))
@@ -153,7 +153,7 @@ const WaterData = mongoose.model('WaterData', WaterDataSchema);
 
 // Middleware
 app.use(cors({
-  origin: true,
+  origin: ['https://fish-farm-ai.vercel.app', 'http://localhost:5173', 'http://localhost:3000'],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
