@@ -5,6 +5,14 @@ import { ArrowRight, Waves } from "lucide-react";
 const Index = () => {
   const navigate = useNavigate();
 
+  const handleExploreFeatures = () => {
+    navigate("/home");
+  };
+
+  const handleGetStarted = () => {
+    navigate("/auth");
+  };
+
   return (
     <div className="min-h-screen bg-gradient-ocean flex items-center justify-center p-4">
       <div className="text-center text-primary-foreground max-w-3xl">
@@ -13,19 +21,19 @@ const Index = () => {
         <p className="text-xl mb-8 text-primary-foreground/90">
           AI-driven fish growth forecasting and water quality optimization for sustainable aquaculture
         </p>
-        <div className="flex gap-4 justify-center">
+        <div className="flex gap-4 justify-center flex-wrap">
           <Button
             size="lg"
-            onClick={() => navigate("/home")}
-            className="gap-2 bg-white text-primary hover:bg-white/90"
+            onClick={handleExploreFeatures}
+            className="gap-2 bg-white text-primary hover:bg-white/90 min-w-[160px] touch-manipulation"
           >
             Explore Features
             <ArrowRight className="h-5 w-5" />
           </Button>
           <Button
             size="lg"
-            onClick={() => navigate("/auth")}
-            className="gap-2 border-white text-white hover:bg-white/10"
+            onClick={handleGetStarted}
+            className="gap-2 border-white text-white hover:bg-white/10 min-w-[160px] touch-manipulation"
             variant="outline"
           >
             Get Started
