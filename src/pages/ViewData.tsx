@@ -3,17 +3,24 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import { useToast } from "@/hooks/use-toast";
-import { Eye, Users, MapPin, Waves } from "lucide-react";
+import { Eye, Users, MapPin, Waves, Calendar as CalendarIcon, TrendingUp } from "lucide-react";
 import api from "@/lib/api";
 import jsPDF from 'jspdf';
+import { format } from "date-fns";
 
 const ViewData = () => {
   const [users, setUsers] = useState([]);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [fishData, setFishData] = useState([]);
   const [showDialog, setShowDialog] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  const [dateWiseData, setDateWiseData] = useState([]);
+  const [activeTab, setActiveTab] = useState("overview");
   const { toast } = useToast();
 
   useEffect(() => {
@@ -33,12 +40,27 @@ const ViewData = () => {
   const loadUserData = async (userId: string) => {
     try {
       const response = await api.get(`/admin/farm-users/${userId}`);
-      setFishData(response.data.fishData || []);
+      const fishDataWithDates = (response.data.fishData || []).map((record: any) => ({
+        ...record,
+        recordDate: record.recordDate || new Date().toISOString()
+      }));
+      setFishData(fishDataWithDates);
+      setDateWiseData(fishDataWithDates);
       setSelectedUser(prev => ({ ...(prev || {}), mlAnalysis: response.data.mlAnalysis }));
     } catch (error: any) {
       console.error('Error loading fish data:', error.response?.data?.message || error.message);
       toast({ title: "Error", description: "Failed to load fish data", variant: "destructive" });
     }
+  };
+
+  const loadDateWiseData = (date: Date) => {
+    if (!fishData.length) return;
+    const selectedDateStr = format(date, 'yyyy-MM-dd');
+    const filtered = fishData.filter((record: any) => {
+      const recordDateStr = format(new Date(record.recordDate), 'yyyy-MM-dd');
+      return recordDateStr === selectedDateStr;
+    });
+    setDateWiseData(filtered);
   };
 
   // Helper: evaluate parameter ranges and return issues/diseases with recommendations
@@ -347,9 +369,64 @@ const assessParameters = (record: any) => {
   const viewUserData = async (user: any) => {
     setSelectedUser(user);
     await loadUserData(user._id);
-    // after fishData is loaded, compute issues from the latest record and merge into mlAnalysis
-    // computation happens in the effect that watches `fishData`
+    setActiveTab("overview");
     setShowDialog(true);
+  };
+
+  const handleDateSelect = (date: Date | undefined) => {
+    if (date) {
+      setSelectedDate(date);
+      loadDateWiseData(date);
+      setActiveTab("date-analysis");
+    }
+  };
+
+  const getDateWiseAnalysis = () => {
+    if (!dateWiseData.length) return null;
+    
+    const totalRecords = dateWiseData.length;
+    const avgWeight = dateWiseData.reduce((sum: number, record: any) => sum + (record.averageWeight || 0), 0) / totalRecords;
+    const avgTemp = dateWiseData.reduce((sum: number, record: any) => sum + (record.morningTemp || 0), 0) / totalRecords;
+    const avgSurvival = dateWiseData.reduce((sum: number, record: any) => sum + (record.survivalRate || 0), 0) / totalRecords;
+    const totalFeed = dateWiseData.reduce((sum: number, record: any) => sum + (record.feedAmount || 0), 0);
+    
+    return {
+      totalRecords,
+      avgWeight: avgWeight.toFixed(2),
+      avgTemp: avgTemp.toFixed(1),
+      avgSurvival: avgSurvival.toFixed(1),
+      totalFeed: totalFeed.toFixed(2)
+    };
+  };
+
+  const getAllDatesAnalysis = () => {
+    if (!fishData.length) return [];
+    
+    const dateGroups = fishData.reduce((groups: any, record: any) => {
+      const date = format(new Date(record.recordDate), 'yyyy-MM-dd');
+      if (!groups[date]) {
+        groups[date] = [];
+      }
+      groups[date].push(record);
+      return groups;
+    }, {});
+    
+    return Object.entries(dateGroups).map(([date, records]: [string, any]) => {
+      const totalRecords = records.length;
+      const avgWeight = records.reduce((sum: number, r: any) => sum + (r.averageWeight || 0), 0) / totalRecords;
+      const avgTemp = records.reduce((sum: number, r: any) => sum + (r.morningTemp || 0), 0) / totalRecords;
+      const avgSurvival = records.reduce((sum: number, r: any) => sum + (r.survivalRate || 0), 0) / totalRecords;
+      const totalFeed = records.reduce((sum: number, r: any) => sum + (r.feedAmount || 0), 0);
+      
+      return {
+        date,
+        totalRecords,
+        avgWeight: parseFloat(avgWeight.toFixed(2)),
+        avgTemp: parseFloat(avgTemp.toFixed(1)),
+        avgSurvival: parseFloat(avgSurvival.toFixed(1)),
+        totalFeed: parseFloat(totalFeed.toFixed(2))
+      };
+    }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   };
 
   const chartData = fishData.map((record: any, index) => ({
@@ -458,95 +535,305 @@ const assessParameters = (record: any) => {
         </Card>
 
         <Dialog open={showDialog} onOpenChange={setShowDialog}>
-          <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-7xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Waves className="h-5 w-5" />
-                {selectedUser?.name} - Fish Growth Data
+                {selectedUser?.name} - Fish Farm Analysis
               </DialogTitle>
               <p className="text-sm text-muted-foreground">
                 Farm: {selectedUser?.farmId?.name} | Location: {selectedUser?.farmId?.location}
               </p>
             </DialogHeader>
 
-            {fishData.length > 0 ? (
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-lg">ML Disease Analysis</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-3">
-                        <div className="p-3 bg-blue-50 rounded">
-                          <p className="font-semibold">Fish Condition</p>
-                          <p className={`text-lg ${selectedUser?.mlAnalysis?.condition === 'Best' ? 'text-green-600' : selectedUser?.mlAnalysis?.condition === 'Poor' ? 'text-yellow-600' : 'text-red-600'}`}>
-                            {selectedUser?.mlAnalysis?.condition || 'Unknown'}
-                          </p>
-                        </div>
-                        <div className="p-3 bg-gray-50 rounded">
-                          <p className="font-semibold">Water Parameters</p>
-                          <p>pH: {fishData[0]?.ph || 'N/A'}</p>
-                          <p>Temp: {fishData[0]?.morningTemp || 'N/A'}°C</p>
-                          <p>DO: {fishData[0]?.dissolvedOxygen || 'N/A'} mg/L</p>
-                          <p>NH₃: {fishData[0]?.ammonia || 'N/A'} ppm</p>
-                        </div>
-                        <div className="p-3 bg-red-50 rounded">
-                          <p className="font-semibold">Diseases Detected</p>
-                          <div className="mt-2 space-y-2">
-                            {selectedUser?.mlAnalysis?.diseases && selectedUser.mlAnalysis.diseases.length > 0 ? (
-                              selectedUser.mlAnalysis.diseases.map((d: any) => (
-                                <div key={d.id}>
-                                  <div className="text-sm font-medium">{d.name}</div>
-                                  <div className="text-xs text-muted-foreground">{d.recommendation}</div>
-                                </div>
-                              ))
-                            ) : (
-                              <p className="text-sm">No diseases detected</p>
-                            )}
+            <Tabs value={activeTab} onValueChange={setActiveTab}>
+              <TabsList className="grid w-full grid-cols-4">
+                <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="date-analysis">Date Analysis</TabsTrigger>
+                <TabsTrigger value="all-dates">All Dates</TabsTrigger>
+                <TabsTrigger value="detailed">Detailed Records</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="overview" className="space-y-6">
+                {fishData.length > 0 ? (
+                  <div className="space-y-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="text-lg">ML Disease Analysis</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-3">
+                            <div className="p-3 bg-blue-50 rounded">
+                              <p className="font-semibold">Fish Condition</p>
+                              <p className={`text-lg ${selectedUser?.mlAnalysis?.condition === 'Good' ? 'text-green-600' : selectedUser?.mlAnalysis?.condition === 'Fair' ? 'text-yellow-600' : 'text-red-600'}`}>
+                                {selectedUser?.mlAnalysis?.condition || 'Unknown'}
+                              </p>
+                            </div>
+                            <div className="p-3 bg-gray-50 rounded">
+                              <p className="font-semibold">Water Parameters</p>
+                              <p>pH: {fishData[0]?.ph || 'N/A'}</p>
+                              <p>Temp: {fishData[0]?.morningTemp || 'N/A'}°C</p>
+                              <p>DO: {fishData[0]?.dissolvedOxygen || 'N/A'} mg/L</p>
+                              <p>NH₃: {fishData[0]?.ammonia || 'N/A'} ppm</p>
+                            </div>
+                            <div className="p-3 bg-red-50 rounded">
+                              <p className="font-semibold">Diseases Detected</p>
+                              <div className="mt-2 space-y-2">
+                                {selectedUser?.mlAnalysis?.diseases && selectedUser.mlAnalysis.diseases.length > 0 ? (
+                                  selectedUser.mlAnalysis.diseases.map((d: any) => (
+                                    <div key={d.id}>
+                                      <div className="text-sm font-medium">{d.name}</div>
+                                      <div className="text-xs text-muted-foreground">{d.recommendation}</div>
+                                    </div>
+                                  ))
+                                ) : (
+                                  <p className="text-sm">No diseases detected</p>
+                                )}
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
+                        </CardContent>
+                      </Card>
 
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-lg">Water Temperature</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <ResponsiveContainer width="100%" height={250}>
-                        <LineChart data={chartData}>
-                          <CartesianGrid strokeDasharray="3 3" />
-                          <XAxis dataKey="day" />
-                          <YAxis />
-                          <Tooltip />
-                          <Line type="monotone" dataKey="morningTemp" stroke="#ff7300" strokeWidth={2} name="Morning" />
-                          <Line type="monotone" dataKey="afternoonTemp" stroke="#ff0000" strokeWidth={2} name="Afternoon" />
-                        </LineChart>
-                      </ResponsiveContainer>
-                    </CardContent>
-                  </Card>
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="text-lg">Water Temperature</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <ResponsiveContainer width="100%" height={250}>
+                            <LineChart data={chartData}>
+                              <CartesianGrid strokeDasharray="3 3" />
+                              <XAxis dataKey="day" />
+                              <YAxis />
+                              <Tooltip />
+                              <Line type="monotone" dataKey="morningTemp" stroke="#ff7300" strokeWidth={2} name="Morning" />
+                              <Line type="monotone" dataKey="afternoonTemp" stroke="#ff0000" strokeWidth={2} name="Afternoon" />
+                            </LineChart>
+                          </ResponsiveContainer>
+                        </CardContent>
+                      </Card>
 
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-lg">pH & Dissolved Oxygen</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <ResponsiveContainer width="100%" height={250}>
-                        <LineChart data={chartData}>
-                          <CartesianGrid strokeDasharray="3 3" />
-                          <XAxis dataKey="day" />
-                          <YAxis />
-                          <Tooltip />
-                          <Line type="monotone" dataKey="ph" stroke="#8884d8" strokeWidth={2} name="pH" />
-                          <Line type="monotone" dataKey="dissolvedOxygen" stroke="#82ca9d" strokeWidth={2} name="DO (mg/L)" />
-                        </LineChart>
-                      </ResponsiveContainer>
-                    </CardContent>
-                  </Card>
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="text-lg">pH & Dissolved Oxygen</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <ResponsiveContainer width="100%" height={250}>
+                            <LineChart data={chartData}>
+                              <CartesianGrid strokeDasharray="3 3" />
+                              <XAxis dataKey="day" />
+                              <YAxis />
+                              <Tooltip />
+                              <Line type="monotone" dataKey="ph" stroke="#8884d8" strokeWidth={2} name="pH" />
+                              <Line type="monotone" dataKey="dissolvedOxygen" stroke="#82ca9d" strokeWidth={2} name="DO (mg/L)" />
+                            </LineChart>
+                          </ResponsiveContainer>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground">No fish growth data available for this user.</p>
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="date-analysis" className="space-y-6">
+                <div className="flex items-center gap-4 mb-6">
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="gap-2">
+                        <CalendarIcon className="h-4 w-4" />
+                        {selectedDate ? format(selectedDate, 'PPP') : 'Select Date'}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0">
+                      <Calendar
+                        mode="single"
+                        selected={selectedDate}
+                        onSelect={handleDateSelect}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <p className="text-sm text-muted-foreground">
+                    {dateWiseData.length} records found for selected date
+                  </p>
                 </div>
 
+                {dateWiseData.length > 0 ? (
+                  <div className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                      {(() => {
+                        const analysis = getDateWiseAnalysis();
+                        return analysis ? (
+                          <>
+                            <Card>
+                              <CardContent className="p-4">
+                                <div className="text-2xl font-bold">{analysis.totalRecords}</div>
+                                <p className="text-xs text-muted-foreground">Total Records</p>
+                              </CardContent>
+                            </Card>
+                            <Card>
+                              <CardContent className="p-4">
+                                <div className="text-2xl font-bold">{analysis.avgWeight}g</div>
+                                <p className="text-xs text-muted-foreground">Avg Weight</p>
+                              </CardContent>
+                            </Card>
+                            <Card>
+                              <CardContent className="p-4">
+                                <div className="text-2xl font-bold">{analysis.avgTemp}°C</div>
+                                <p className="text-xs text-muted-foreground">Avg Temperature</p>
+                              </CardContent>
+                            </Card>
+                            <Card>
+                              <CardContent className="p-4">
+                                <div className="text-2xl font-bold">{analysis.avgSurvival}%</div>
+                                <p className="text-xs text-muted-foreground">Avg Survival</p>
+                              </CardContent>
+                            </Card>
+                            <Card>
+                              <CardContent className="p-4">
+                                <div className="text-2xl font-bold">{analysis.totalFeed}kg</div>
+                                <p className="text-xs text-muted-foreground">Total Feed</p>
+                              </CardContent>
+                            </Card>
+                          </>
+                        ) : null;
+                      })()
+                    }
+                    </div>
+
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>Records for {selectedDate ? format(selectedDate, 'PPP') : 'Selected Date'}</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="overflow-x-auto">
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Time</TableHead>
+                                <TableHead>Pond</TableHead>
+                                <TableHead>Fish Count</TableHead>
+                                <TableHead>Avg Weight</TableHead>
+                                <TableHead>Morning Temp</TableHead>
+                                <TableHead>Afternoon Temp</TableHead>
+                                <TableHead>pH</TableHead>
+                                <TableHead>DO</TableHead>
+                                <TableHead>Feed Amount</TableHead>
+                                <TableHead>Survival Rate</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {dateWiseData.map((record: any) => (
+                                <TableRow key={record._id}>
+                                  <TableCell>{format(new Date(record.recordDate), 'HH:mm')}</TableCell>
+                                  <TableCell>{record.pondId || 'N/A'}</TableCell>
+                                  <TableCell>{record.fishCount || 0}</TableCell>
+                                  <TableCell>{record.averageWeight || 0}g</TableCell>
+                                  <TableCell>{record.morningTemp || 0}°C</TableCell>
+                                  <TableCell>{record.afternoonTemp || 0}°C</TableCell>
+                                  <TableCell>{record.ph || 0}</TableCell>
+                                  <TableCell>{record.dissolvedOxygen || 0}</TableCell>
+                                  <TableCell>{record.feedAmount || 0}kg</TableCell>
+                                  <TableCell>{record.survivalRate || 0}%</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground">No records found for the selected date.</p>
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="all-dates" className="space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <TrendingUp className="h-5 w-5" />
+                      All Dates Comparison
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {(() => {
+                      const allDatesData = getAllDatesAnalysis();
+                      return allDatesData.length > 0 ? (
+                        <div className="space-y-6">
+                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <div>
+                              <h4 className="font-semibold mb-3">Average Weight Trend</h4>
+                              <ResponsiveContainer width="100%" height={200}>
+                                <LineChart data={allDatesData}>
+                                  <CartesianGrid strokeDasharray="3 3" />
+                                  <XAxis dataKey="date" />
+                                  <YAxis />
+                                  <Tooltip />
+                                  <Line type="monotone" dataKey="avgWeight" stroke="#3b82f6" strokeWidth={2} />
+                                </LineChart>
+                              </ResponsiveContainer>
+                            </div>
+                            <div>
+                              <h4 className="font-semibold mb-3">Feed Consumption</h4>
+                              <ResponsiveContainer width="100%" height={200}>
+                                <BarChart data={allDatesData}>
+                                  <CartesianGrid strokeDasharray="3 3" />
+                                  <XAxis dataKey="date" />
+                                  <YAxis />
+                                  <Tooltip />
+                                  <Bar dataKey="totalFeed" fill="#10b981" />
+                                </BarChart>
+                              </ResponsiveContainer>
+                            </div>
+                          </div>
+                          
+                          <div className="overflow-x-auto">
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead>Date</TableHead>
+                                  <TableHead>Records</TableHead>
+                                  <TableHead>Avg Weight</TableHead>
+                                  <TableHead>Avg Temperature</TableHead>
+                                  <TableHead>Avg Survival</TableHead>
+                                  <TableHead>Total Feed</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {allDatesData.map((dateData: any) => (
+                                  <TableRow key={dateData.date}>
+                                    <TableCell className="font-medium">
+                                      {format(new Date(dateData.date), 'PPP')}
+                                    </TableCell>
+                                    <TableCell>{dateData.totalRecords}</TableCell>
+                                    <TableCell>{dateData.avgWeight}g</TableCell>
+                                    <TableCell>{dateData.avgTemp}°C</TableCell>
+                                    <TableCell>{dateData.avgSurvival}%</TableCell>
+                                    <TableCell>{dateData.totalFeed}kg</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-center text-muted-foreground py-8">No data available for comparison.</p>
+                      );
+                    })()
+                  }
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="detailed" className="space-y-6">
                 <Card>
                   <CardHeader>
                     <CardTitle>Detailed Records ({fishData.length} entries)</CardTitle>
@@ -558,23 +845,23 @@ const assessParameters = (record: any) => {
                           <TableRow>
                             <TableHead>Date</TableHead>
                             <TableHead>Pond</TableHead>
-                       
+                            <TableHead>Fish Count</TableHead>
+                            <TableHead>Avg Weight</TableHead>
                             <TableHead>Morning Temp</TableHead>
                             <TableHead>Afternoon Temp</TableHead>
                             <TableHead>DO (mg/L)</TableHead>
                             <TableHead>pH</TableHead>
                             <TableHead>Feed (kg)</TableHead>
                             <TableHead>Survival Rate (%)</TableHead>
-                       
                           </TableRow>
                         </TableHeader>
                         <TableBody>
                           {fishData.map((record: any) => (
                             <TableRow key={record._id}>
-                              <TableCell>{new Date(record.recordDate).toLocaleDateString()}</TableCell>
+                              <TableCell>{format(new Date(record.recordDate), 'PPP')}</TableCell>
                               <TableCell>{record.pondId || 'N/A'}</TableCell>
-
-                          
+                              <TableCell>{record.fishCount || 0}</TableCell>
+                              <TableCell>{record.averageWeight || 0}g</TableCell>
                               <TableCell>{record.morningTemp}°C</TableCell>
                               <TableCell>{record.afternoonTemp}°C</TableCell>
                               <TableCell>{record.dissolvedOxygen}</TableCell>
@@ -588,12 +875,8 @@ const assessParameters = (record: any) => {
                     </div>
                   </CardContent>
                 </Card>
-              </div>
-            ) : (
-              <div className="text-center py-8">
-                <p className="text-muted-foreground">No fish growth data available for this user.</p>
-              </div>
-            )}
+              </TabsContent>
+            </Tabs>
           </DialogContent>
         </Dialog>
       </div>
